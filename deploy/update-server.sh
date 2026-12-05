@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 #
 # update-server.sh
-# Updates a Firefly III installation that is a git clone of this fork:
-# pulls the branch, installs PHP and JS dependencies, builds the frontend,
-# upgrades the database and clears the caches.
+# Updates a Firefly III installation from a git clone of this fork that lives
+# in a separate folder (for example ~/my-firefly-iii, with the app in /opt/firefly):
+#   1. pulls the branch in the clone and builds the frontend there,
+#   2. copies the code into the installation (keeping .env, storage and vendor data),
+#   3. installs PHP dependencies, upgrades the database and clears the caches.
 #
 # Usage (as root, inside the container):
-#   bash deploy/update-server.sh
+#   bash ~/my-firefly-iii/deploy/update-server.sh
 #
 # Settings can be overridden with environment variables, for example:
-#   APP_DIR=/var/www/firefly BRANCH=main bash deploy/update-server.sh
+#   APP_DIR=/var/www/firefly BRANCH=main bash ~/my-firefly-iii/deploy/update-server.sh
 #
 set -euo pipefail
 
+# the clone is the folder this script lives in (deploy/..)
+REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 APP_DIR="${APP_DIR:-/opt/firefly}"
 BRANCH="${BRANCH:-feature/shadcn-restyle}"
 WEB_USER="${WEB_USER:-www-data}"
@@ -21,43 +25,61 @@ BACKUP_DIR="${BACKUP_DIR:-/opt/firefly-backups}"
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
 fail() { printf '\n\033[1;31m!! %s\033[0m\n' "$1" >&2; exit 1; }
 
-cd "$APP_DIR" || fail "Folder $APP_DIR not found (set APP_DIR)."
-[ -d .git ] || fail "$APP_DIR is not a git clone."
-[ -f .env ] || fail "No .env in $APP_DIR: is this the right installation?"
+[ -d "$REPO_DIR/.git" ] || fail "$REPO_DIR is not a git clone (set REPO_DIR)."
+[ -f "$APP_DIR/.env" ] || fail "No .env in $APP_DIR: is this the right installation? (set APP_DIR)"
+[ "$(realpath "$REPO_DIR")" != "$(realpath "$APP_DIR")" ] || fail "REPO_DIR and APP_DIR must be different folders."
 
-for tool in git php composer npm; do
-    command -v "$tool" >/dev/null 2>&1 || fail "'$tool' is not installed."
+for tool in git php composer npm rsync; do
+    command -v "$tool" >/dev/null 2>&1 || fail "'$tool' is not installed (apt install $tool)."
 done
 
-# never overwrite edits made directly on the server
+# ---------- 1. update and build the clone ----------
+cd "$REPO_DIR"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     git status --short --untracked-files=no
-    fail "There are local changes in $APP_DIR. Commit or discard them first (git stash)."
+    fail "There are local changes in $REPO_DIR. Commit or discard them first (git stash)."
 fi
 
-step "Backup of .env and storage"
-mkdir -p "$BACKUP_DIR"
-STAMP="$(date +%Y%m%d-%H%M%S)"
-tar -czf "$BACKUP_DIR/firefly-$STAMP.tar.gz" .env storage
-echo "Saved to $BACKUP_DIR/firefly-$STAMP.tar.gz (the database is NOT included)"
-
-step "Maintenance mode on"
-php artisan down || true
-# bring the site back up even if something below fails
-trap 'php artisan up >/dev/null 2>&1 || true' EXIT
-
-step "Pull $BRANCH"
+step "Pull $BRANCH in $REPO_DIR"
 git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log -1 --format='Now at %h · %s (%ci)'
 
-step "PHP dependencies (composer)"
-COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
-
 step "Frontend build (npm)"
 npm ci --no-audit --no-fund
 npm run build --workspace resources/assets/v3
+
+# ---------- 2. copy into the installation ----------
+step "Backup of $APP_DIR (without vendor)"
+mkdir -p "$BACKUP_DIR"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+tar -czf "$BACKUP_DIR/firefly-$STAMP.tar.gz" -C "$(dirname "$APP_DIR")" --exclude="$(basename "$APP_DIR")/vendor" "$(basename "$APP_DIR")"
+echo "Saved to $BACKUP_DIR/firefly-$STAMP.tar.gz (the database is NOT included)"
+
+cd "$APP_DIR"
+step "Maintenance mode on"
+php artisan down || true
+# bring the site back up even if something below fails
+trap 'cd "$APP_DIR" && php artisan up >/dev/null 2>&1 || true' EXIT
+
+step "Copy code from $REPO_DIR to $APP_DIR"
+# --delete removes files that no longer exist in the new version;
+# excluded paths (configuration, data, dependencies) are never touched.
+rsync -a --delete \
+    --exclude='.git/' \
+    --exclude='.env' \
+    --exclude='storage/' \
+    --exclude='vendor/' \
+    --exclude='node_modules/' \
+    --exclude='bootstrap/cache/*' \
+    --exclude='public/storage' \
+    --exclude='firefly-restyle.tar.gz' \
+    "$REPO_DIR/" "$APP_DIR/"
+
+# ---------- 3. dependencies, database, caches ----------
+step "PHP dependencies (composer)"
+COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 
 step "Database and caches"
 php artisan migrate --seed --force
@@ -69,7 +91,7 @@ php artisan view:clear
 php artisan cache:clear
 
 step "Permissions"
-chown -R "$WEB_USER":"$WEB_USER" storage bootstrap/cache public/build
+chown -R "$WEB_USER":"$WEB_USER" "$APP_DIR"
 chmod -R 775 storage bootstrap/cache
 
 step "Maintenance mode off"
