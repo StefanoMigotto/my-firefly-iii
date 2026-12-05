@@ -1,6 +1,6 @@
 <!-- begin bottom navigation (phones and tablets) -->
 <nav class="ff-bottom-nav d-lg-none d-print-none" aria-label="Quick navigation">
-    <a href="{{ route('index') }}" class="ff-bottom-nav-item {{ \FireflyIII\Support\Blade\Navigation::menuItemActive('index') }}">
+    <a href="{{ route('index') }}" class="ff-bottom-nav-item {{ menu_item_active('index') }}">
         <em class="bi bi-house"></em>
         <span>{{ __('firefly.dashboard') }}</span>
     </a>
