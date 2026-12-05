@@ -36,6 +36,8 @@ use FireflyIII\Support\Facades\AppConfiguration;
 use FireflyIII\Support\Facades\Navigation;
 use FireflyIII\Support\Facades\Preferences;
 use FireflyIII\Support\Facades\Steam;
+use FireflyIII\Support\Receipts\ReceiptAiClient;
+use FireflyIII\Support\Receipts\ReceiptSettings;
 use FireflyIII\Support\Singleton\PreferencesSingleton;
 use FireflyIII\User;
 use Illuminate\Contracts\View\Factory;
@@ -225,6 +227,7 @@ final class PreferencesController extends Controller
             'customFiscalYear'   => $customFiscalYear,
             'listPageSize'       => $listPageSize,
             'fiscalYearStart'    => $fiscalYearStart,
+            'receiptScan'        => true === config('receipts.enabled') ? new ReceiptSettings(auth()->user())->summary() : null,
         ]);
     }
 
@@ -366,12 +369,58 @@ final class PreferencesController extends Controller
         $anonymous         = '1' === $request->input('anonymous');
         Preferences::set('anonymous', $anonymous);
 
+        // receipt scanning: AI service and API keys
+        $receiptError      = $this->saveReceiptSettings($request);
+        if (null !== $receiptError) {
+            session()->flash('error', $receiptError);
+        }
+
         // save and continue
         session()->flash('success', (string) trans('firefly.saved_preferences'));
         Preferences::mark();
         Log::debug('Done saving settings.');
 
         return redirect(route('preferences.index'));
+    }
+
+    /**
+     * Saves the AI service for receipt scanning and, per service, a new API key (checked with the
+     * service before it is stored) or the removal of the stored one. Returns an error message or null.
+     */
+    private function saveReceiptSettings(Request $request): ?string
+    {
+        if (true !== config('receipts.enabled') || !$request->has('receipt_provider')) {
+            return null;
+        }
+        $settings = new ReceiptSettings(auth()->user());
+        $provider = (string) $request->input('receipt_provider');
+        if (in_array($provider, ReceiptSettings::providers(), true)) {
+            $settings->setProvider($provider);
+        }
+        foreach (ReceiptSettings::providers() as $id) {
+            if ('1' === $request->input(sprintf('receipt_remove_key_%s', $id))) {
+                $settings->setKey($id, '');
+
+                continue;
+            }
+            $key = trim((string) $request->input(sprintf('receipt_key_%s', $id), ''));
+            if ('' === $key) {
+                continue;
+            }
+            $name = (string) config(sprintf('receipts.providers.%s.name', $id));
+            if (strlen($key) > 300 || 1 !== preg_match('/^[!-~]+$/', $key)) {
+                return sprintf('%s: this does not look like an API key. The key was not saved.', $name);
+            }
+
+            try {
+                new ReceiptAiClient($id, $key)->models();
+            } catch (FireflyException $e) {
+                return sprintf('%s: %s The key was not saved.', $name, $e->getMessage());
+            }
+            $settings->setKey($id, $key);
+        }
+
+        return null;
     }
 
     public function testNotification(Request $request): mixed

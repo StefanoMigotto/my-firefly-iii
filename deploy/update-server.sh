@@ -161,6 +161,11 @@ main() {
     [ "$restarted" = 1 ] || echo "No web server service found: restart it by hand."
 
     step "Check"
+    # receipt scanning hides personal data with a local OCR before anything goes to the AI provider.
+    if ! grep -qE '^RECEIPT_SCAN_ENABLED=false' "$APP_DIR/.env" && ! command -v tesseract >/dev/null 2>&1; then
+        printf '\033[1;33mTesseract is missing: receipt scanning cannot find and hide personal data.\033[0m\n'
+        echo "Install it with: apt install tesseract-ocr tesseract-ocr-ita"
+    fi
     echo "Frontend translation files in $APP_DIR/public/v3/i18n: $(find "$APP_DIR/public/v3/i18n" -name '*.json' | wc -l)"
     printf '\n\033[1;32mDone. Firefly III %s with the restyle.\033[0m\n' "$VERSION"
     echo "Reload Firefly III in the browser with Ctrl+F5. If labels still look like firefly.xxx or dates show (DATE ERROR), clear the site data in the browser (translations are cached there)."

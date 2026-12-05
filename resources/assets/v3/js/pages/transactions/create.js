@@ -78,6 +78,7 @@ import { keyUpFromDestination } from "./shared/keyup-from-destination.js";
 import { keyUpFromDescription } from "./shared/keyup-from-description.js";
 import focusFirstInput from "../../shared/focus-first-input.js";
 import filterForeignCurrencies from "./shared/filter-foreign-currencies.js";
+import { receiptScanMethods, receiptScanState } from "./shared/receipt/receipt-scan.js";
 
 window.enableDates = false;
 
@@ -96,6 +97,10 @@ let create = function () {
         // maps are stored in this array so they can be referred to.
         maps: [],
         markers: [],
+
+        // "scan receipt" panel, see shared/receipt/receipt-scan.js
+        receipt: receiptScanState(),
+        ...receiptScanMethods,
 
         // properties for the entire transaction group
         groupProperties: {
@@ -261,6 +266,15 @@ let create = function () {
             const urlParams = new URLSearchParams(window.location.search);
             const accountId = parseInt(urlParams.get(direction));
             if (accountId > 0) {
+                this.loadAccountInto(field, accountId);
+                return;
+            }
+            this.entries[0][field].loading = false;
+        },
+        // loads an asset account or liability into the source or destination of the first split.
+        loadAccountInto(field, accountId) {
+            accountId = parseInt(accountId);
+            if (accountId > 0) {
                 new Get().get(accountId).then((response) => {
                     // source ID must be asset account or liabilities.
                     let account = response.data.data;
@@ -295,6 +309,7 @@ let create = function () {
         init() {
             this.i18next = i18next;
             this.addSplit();
+            this.receiptInit();
 
             // load currencies and save in form data.
             loadCurrencies().then((data) => {

@@ -53,6 +53,22 @@ Route::group(
     }
 );
 
+// Receipt scanning (fork feature): local OCR for the privacy check, then the AI read-out.
+Route::group(
+    [
+        'namespace'  => 'FireflyIII\Api\V1\Controllers\Receipt',
+        'prefix'     => 'v1/receipts',
+        'as'         => 'api.v1.receipts.',
+        'middleware' => ['throttle:30,1'],
+    ],
+    static function (): void {
+        Route::get('settings', ['uses' => 'ReceiptController@settings', 'as' => 'settings']);
+        Route::get('models', ['uses' => 'ReceiptController@models', 'as' => 'models']);
+        Route::post('ocr', ['uses' => 'ReceiptController@ocr', 'as' => 'ocr']);
+        Route::post('scan', ['uses' => 'ReceiptController@scan', 'as' => 'scan']);
+    }
+);
+
 // Autocomplete controllers
 Route::group(
     [

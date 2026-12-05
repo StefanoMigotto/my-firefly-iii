@@ -713,3 +713,33 @@ calendar-month {
     --color-accent: var(--ff-primary);
     --color-text-on-accent: var(--ff-primary-foreground);
 }
+
+// ---------- receipt scanning (create transaction) ----------
+.receipt-scan .receipt-preview {
+    max-height: 60vh;
+    overflow: auto;
+    border: 1px solid var(--ff-border);
+    border-radius: 0.5rem;
+    background: var(--ff-muted);
+    text-align: center;
+}
+
+.receipt-scan .receipt-preview canvas {
+    display: block;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    margin: 0 auto;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+@media (max-width: 575.98px) {
+    .receipt-scan .btn-primary {
+        width: 100%;
+    }
+}
+
+.receipt-scan .receipt-model {
+    min-width: 12rem;
+}

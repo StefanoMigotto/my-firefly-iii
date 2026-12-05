@@ -2,6 +2,9 @@
 @section('content')
 <div x-data="create" id="form">
     <x-transaction.messages />
+    @if(true === config('receipts.enabled'))
+        @include('partials.form.transaction.receipt-scan')
+    @endif
             <x-transaction.tab-list />
             <div class="tab-content" id="splitTabsContent">
                 <template x-for="transaction, index in entries">

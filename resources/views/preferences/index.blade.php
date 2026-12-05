@@ -37,6 +37,14 @@
                                 type="button" role="tab" aria-controls="layout-tab-pane"
                                 aria-selected="false">{{ __('firefly.preferences_layout') }}</button>
                     </li>
+                    @if(null !== $receiptScan)
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="receipt-tab" data-bs-toggle="tab"
+                                data-bs-target="#receipt-tab-pane" type="button" role="tab"
+                                aria-controls="receipt-tab-pane"
+                                aria-selected="false">{{ str_starts_with((string) __('config.html_language'), 'it') ? 'Scontrini AI' : 'Receipt AI' }}</button>
+                    </li>
+                    @endif
                     <!--
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="notifications-tab" data-bs-toggle="tab"
@@ -47,6 +55,9 @@
                     -->
                 </ul>
                 <div class="tab-content" id="preferencesTabContent">
+                    @if(null !== $receiptScan)
+                        @include('preferences.receipt-scan', ['receiptScan' => $receiptScan])
+                    @endif
                     <div class="tab-pane fade show active" id="general-tab-pane" role="tabpanel" aria-labelledby="general-tab" tabindex="0">
                         {{-- general settings here --}}
                         <div class="row">
@@ -408,7 +419,8 @@
             $('button[data-bs-toggle="tab"]').on('show.bs.tab', function (e) {
                 localStorage.setItem('preferencesActiveTab', $(e.target).attr('data-bs-target'));
             });
-            var activeTab = localStorage.getItem('preferencesActiveTab');
+            // a link like preferences#receipt-tab-pane opens that tab.
+            var activeTab = window.location.hash || localStorage.getItem('preferencesActiveTab');
             if (activeTab) {
                 $('#preferencesTab button[data-bs-target="' + activeTab + '"]').click();
             }

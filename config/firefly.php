@@ -147,7 +147,8 @@ return [
         'mfa_failure_count',
         'mfa_history',
         'mfa_recovery',
-        'temp-mfa-secret'],
+        'temp-mfa-secret',
+        'receipt_scan_key_'],
 
 
     // enabled languages
