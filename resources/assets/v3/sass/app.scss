@@ -75,17 +75,20 @@ $primary: #1e6581;
 @import "shepherd.js/dist/css/shepherd.css";
 
 // for sortable tables
-table.sortable thead th.sortable span {
+table.sortable thead th[data-sort-column] span {
     cursor: pointer;
 }
 .search-button {
     cursor: pointer;
 }
-table.sortable th.sortable.sortable_sorted.sortable_sorted_asc:not(th.is-searching):before {
-    content: " \25B4";
+.edit-button {
+    cursor: pointer;
 }
-table.sortable th.sortable.sortable_sorted.sortable_sorted_desc:not(th.is-searching):before {
-    content: " \25BE";
+table.sortable th[data-sort-column].sortable_sorted_asc:not(th.is-searching):before {
+    content: "\25B4 ";
+}
+table.sortable th[data-sort-column].sortable_sorted_desc:not(th.is-searching):before {
+    content: "\25BE ";
 }
 
 // money colors follow the theme tokens (light and dark).
@@ -136,6 +139,36 @@ html .money-transfer {
     background-repeat: no-repeat;
     background-position: center center;
 }
+
+// center navigation icons when collapsed
+.sidebar-collapse #navigation .nav-link {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-left: 0;
+    padding-right: 0;
+}
+.sidebar-collapse #navigation .nav-icon,
+.sidebar-mini #navigation .nav-icon {
+    margin: 0 !important;
+    padding: 4px 0;
+}
+
+.sidebar-collapse #navigation .nav-link p,
+.sidebar-mini.sidebar-collapse #navigation .nav-link p {
+    display: none !important;
+}
+
+// hide search.
+body.sidebar-collapse .search-xl {
+    display: none;
+}
+
+body.sidebar-collapse .search-xs {
+    display: block !important;
+}
+
+// show search
 
 ul.nav:nth-child(1) > li:nth-child(2) .piggy-handle {
     cursor: move;

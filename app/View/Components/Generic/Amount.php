@@ -24,23 +24,26 @@ declare(strict_types=1);
 
 namespace FireflyIII\View\Components\Generic;
 
-use Closure;
+use FireflyIII\Models\Account;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
+use Override;
 
-class Amount extends Component
+final class Amount extends Component
 {
     /**
      * Create a new component instance.
      */
     public function __construct(
+        public Account $account,
         public array $transaction
     ) {}
 
     /**
      * Get the view / contents that represent the component.
      */
-    public function render(): Closure|string|View
+    #[Override]
+    public function render(): View
     {
         return view('components.generic.amount');
     }

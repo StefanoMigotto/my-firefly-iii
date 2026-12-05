@@ -34,7 +34,7 @@ use Override;
 use function Safe\file_get_contents;
 use function Safe\json_decode;
 
-class GitHubUpdateRequest implements UpdateRequestInterface
+final class GitHubUpdateRequest implements UpdateRequestInterface
 {
     private string $currentVersion = '1.0.0';
     private Carbon $currentBuild;
@@ -111,7 +111,7 @@ class GitHubUpdateRequest implements UpdateRequestInterface
     private function filterReleases(array $releases): array
     {
         $return  = [];
-        $weekAgo = now()->subWeek();
+        $weekAgo = now()->subDays(3); // ok so its less than a week.
 
         /** @var array $release */
         foreach ($releases as $release) {

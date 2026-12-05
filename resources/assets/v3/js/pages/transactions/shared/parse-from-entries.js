@@ -18,7 +18,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { format } from "date-fns/format";
+import formatDate from "../../../util/format-date.js";
 
 /**
  *
@@ -53,9 +53,15 @@ export function parseFromEntries(entries, originals, transactionType) {
             // amount information:
             current.amount = entry.amount;
             current.currency_code = entry.currency_code;
+            if (true === entry.ogReconciled && false === entry.reconciled) {
+                current.reconciled = false;
+            }
+            if (true === entry.reconciled) {
+                current.reconciled = true;
+            }
 
             // dates
-            current.date = format(new Date(entry.date), "yyyy-MM-dd'T'HH:mm:ssxxx");
+            current.date = formatDate(new Date(entry.date), "yyyy-MM-dd'T'HH:mm:ssxxx");
             // console.log('Full date thing', current.date);
             if (i > 0 && !!returnArray[0]) {
                 // console.log("Overrule date for entry ", i, " with ", returnArray[0].date);
@@ -152,6 +158,18 @@ export function parseFromEntries(entries, originals, transactionType) {
             }
 
             current.type = transactionType;
+
+            // remove stuff if reconciled:
+            if (true === entry.reconciled) {
+                delete current.amount;
+                delete current.currency_code;
+                delete current.foreign_amount;
+                delete current.foreign_currency_code;
+                delete current.source_id;
+                delete current.source_name;
+                delete current.destination_id;
+                delete current.destination_name;
+            }
 
             returnArray.push(current);
         }

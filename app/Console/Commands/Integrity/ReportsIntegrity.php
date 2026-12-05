@@ -27,13 +27,16 @@ namespace FireflyIII\Console\Commands\Integrity;
 use FireflyIII\Console\Commands\ShowsFriendlyMessages;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
+use Override;
 
-class ReportsIntegrity extends Command
+final class ReportsIntegrity extends Command
 {
     use ShowsFriendlyMessages;
 
+    #[Override]
     protected $description = 'Will report on the integrity of your database.';
 
+    #[Override]
     protected $signature   = 'firefly-iii:report-integrity';
 
     /**
@@ -45,13 +48,15 @@ class ReportsIntegrity extends Command
         if (!Schema::hasTable('users')) {
             return 1;
         }
-        $commands = ['integrity:empty-objects', 'integrity:total-sums', 'integrity:file-permissions'];
+        $commands = ['integrity:unify-user-group-data', 'integrity:empty-objects', 'integrity:total-sums', 'integrity:file-permissions'];
         foreach ($commands as $command) {
-            $this->friendlyLine(sprintf('Now executing command %s', $command));
-            $time = microtime(true);
+            $moment = date('H:i:s');
+            $this->friendlyLine(sprintf('[%s] Now executing command %s', $moment, $command));
+            $time   = microtime(true);
             $this->call($command);
-            $time = microtime(true) - $time;
-            $this->friendlyLine(sprintf('Command %s took %.4f seconds.', $command, $time));
+            $time   = microtime(true) - $time;
+            $moment = date('H:i:s');
+            $this->friendlyLine(sprintf('[%s] Command %s took %.4f seconds.', $moment, $command, $time));
         }
 
         return 0;

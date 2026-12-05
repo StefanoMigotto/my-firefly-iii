@@ -62,6 +62,25 @@
         </div>
 
         <div class="row">
+            <div class="col-12">
+                <!--IN AND OUT (SANKEY) -->
+                <div class="card ff-dashboard-card">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">{{ __('firefly.in_out_period') }}</h3>
+                            <p class="card-description">{{ __('firefly.experimental') }}</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="ff-chart ff-chart-lg">
+                            <canvas id="sankey-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
             <div class="col-xl-6">
                 <!--INCOME AND EXPENSES -->
                 <div class="card ff-dashboard-card">
@@ -120,7 +139,7 @@
                                 <div class="card-header">
                                     <div>
                                         <h3 class="card-title"><a
-                                                href="{{ route('accounts.show', [$data['account']['id']]) }}">{{ $data['account']['name'] }}</a>
+                                                href="{{ route('accounts.show', [$data['account']->id]) }}">{{ $data['account']->name }}</a>
                                         </h3>
                                         <p class="card-description">{{ account_balance($data['account']) }}</p>
                                     </div>
@@ -133,33 +152,33 @@
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end">
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('transactions.create', ['withdrawal']) }}?source={{ $data['account']['id'] }}"><span class="bi bi-arrow-left"></span> {{ __('firefly.create_new_withdrawal') }}</a></li>
+                                                       href="{{ route('transactions.create', ['withdrawal']) }}?source={{ $data['account']->id }}"><span class="bi bi-arrow-left"></span> {{ __('firefly.create_new_withdrawal') }}</a></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('transactions.create', ['deposit']) }}?destination={{ $data['account']['id'] }}"><span class="bi bi-arrow-right"></span> {{ __('firefly.create_new_deposit') }}</a></li>
+                                                       href="{{ route('transactions.create', ['deposit']) }}?destination={{ $data['account']->id }}"><span class="bi bi-arrow-right"></span> {{ __('firefly.create_new_deposit') }}</a></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('transactions.create', ['transfer']) }}?source={{ $data['account']['id'] }}"><span class="bi bi-arrow-left-right"></span> {{ __('firefly.create_new_transfer') }}</a></li>
+                                                       href="{{ route('transactions.create', ['transfer']) }}?source={{ $data['account']->id }}"><span class="bi bi-arrow-left-right"></span> {{ __('firefly.create_new_transfer') }}</a></li>
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('accounts.show', [$data['account']['id']]) }}"><span class="bi bi-eye"></span> {{ __('firefly.show') }}</a></li>
+                                                       href="{{ route('accounts.show', [$data['account']->id]) }}"><span class="bi bi-eye"></span> {{ __('firefly.show') }}</a></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('accounts.reconcile', [$data['account']['id']]) }}"><span class="bi bi-check2-square"></span> {{ __('firefly.reconcile') }}</a></li>
+                                                       href="{{ route('accounts.reconcile', [$data['account']->id]) }}"><span class="bi bi-check2-square"></span> {{ __('firefly.reconcile') }}</a></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('accounts.edit', [$data['account']['id']]) }}?_from={{ urlencode($FF3_FROM) }}"><span class="bi bi-pencil"></span> {{ __('firefly.edit') }}</a></li>
+                                                       href="{{ route('accounts.edit', [$data['account']->id]) }}?_from={{ urlencode($FF3_FROM) }}"><span class="bi bi-pencil"></span> {{ __('firefly.edit') }}</a></li>
                                                 <li><a class="dropdown-item"
-                                                       href="{{ route('accounts.delete', [$data['account']['id']]) }}"><span class="bi bi-trash"></span> {{ __('firefly.delete') }}</a></li>
+                                                       href="{{ route('accounts.delete', [$data['account']->id]) }}"><span class="bi bi-trash"></span> {{ __('firefly.delete') }}</a></li>
                                             </ul>
                                         </div>
                                     </div>
                                 </div>
                                 @if(count($data['transactions']) > 0)
                                     <div class="card-body p-0">
-                                        <x-lists.groups-tiny :transactions="$data['transactions']"/>
+                                        <x-lists.groups-tiny :account="$data['account']" :transactions="$data['transactions']"/>
                                     </div>
                                 @endif
                                 @if(0 === count($data['transactions']))
                                     <div class="card-body">
                                         <p class="text-muted mb-0">
-                                            {{ __('firefly.no_transactions_account', ['name' => $data['account']['name']]) }}
+                                            {{ __('firefly.no_transactions_account', ['name' => $data['account']->name]) }}
                                         </p>
                                     </div>
                                 @endif
@@ -213,7 +232,10 @@
                             <template x-if="!loadingPiggyBanks && piggyBanks.length === 0">
                                 <p class="text-muted mb-0">{{ __('firefly.no_piggies_intro_default') }}</p>
                             </template>
-                            <template x-for="piggyBank in piggyBanks" :key="piggyBank.id">
+                            <template x-for="group in piggyBanks" :key="group.id">
+                                <div class="ff-piggy-group">
+                                    <h4 class="ff-piggy-group-title" x-text="group.title"></h4>
+                                    <template x-for="piggyBank in group.items" :key="piggyBank.id">
                                 <div class="ff-budget-row">
                                     <div class="ff-budget-top">
                                         <a class="ff-budget-name" :href="'./piggy-banks/show/' + piggyBank.id" :title="piggyBank.name"
@@ -224,6 +246,8 @@
                                          aria-valuemin="0" aria-valuemax="100">
                                         <div class="progress-bar" :class="'w-'+piggyBank.percentage"></div>
                                     </div>
+                                </div>
+                                    </template>
                                 </div>
                             </template>
                         </div>
