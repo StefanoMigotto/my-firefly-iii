@@ -43,6 +43,7 @@ const TEXTS = {
         failed: "Non sono riuscito a leggere lo scontrino.",
         photo_failed: "Non riesco ad aprire la foto.",
         filled: "Compilato dallo scontrino: ",
+        split: "Divisione {n} compilata dallo scontrino: ",
         from_history: " Categoria, budget e conto presi dall'ultima spesa presso lo stesso esercente.",
         attached: " La foto oscurata è tra gli allegati.",
         check: " Controlla i campi prima di salvare.",
@@ -73,6 +74,7 @@ const TEXTS = {
         failed: "Could not read the receipt.",
         photo_failed: "Could not open the photo.",
         filled: "Filled in from the receipt: ",
+        split: "Split {n} filled in from the receipt: ",
         from_history: " Category, budget and account come from your last payment to the same payee.",
         attached: " The redacted photo has been added to the attachments.",
         check: " Check the fields before saving.",
@@ -99,10 +101,20 @@ function texts() {
 }
 
 // canvases and word lists stay out of Alpine's reactive proxies.
-let session = { source: null, words: [], hidden: new Set() };
+// "split" is the split (tab) that was selected when the photo was taken: that one gets filled in.
+let session = { source: null, words: [], hidden: new Set(), split: 0 };
 
 function resetSession() {
-    session = { source: null, words: [], hidden: new Set() };
+    session = { source: null, words: [], hidden: new Set(), split: 0 };
+}
+
+/**
+ * Index of the split whose tab is selected. Bootstrap keeps that in the DOM, not in the form data.
+ */
+function selectedSplit(count) {
+    const tab = document.querySelector("#splitTabs button.nav-link.active[data-index]");
+    const index = tab ? parseInt(tab.dataset.index, 10) : 0;
+    return Number.isInteger(index) && index >= 0 && index < count ? index : 0;
 }
 
 function errorMessage(error, fallback) {
@@ -213,6 +225,7 @@ export const receiptScanMethods = {
             return;
         }
         resetSession();
+        session.split = selectedSplit(this.entries.length);
         this.receipt.step = "checking";
         this.receipt.message = "";
         try {
@@ -330,11 +343,12 @@ export const receiptScanMethods = {
             return;
         }
 
-        const filled = this.receiptApply(data);
-        const attached = this.receiptAttach(photo);
+        const split = Math.min(session.split, this.entries.length - 1);
+        const filled = this.receiptApply(data, split);
+        const attached = this.receiptAttach(photo, split);
         const labels = texts();
         this.receipt.message =
-            labels.filled +
+            (this.entries.length > 1 ? labels.split.replace("{n}", String(split + 1)) : labels.filled) +
             filled.map((field) => labels.fields[field]).join(", ") +
             "." +
             (data.from_history ? labels.from_history : "") +
@@ -353,10 +367,12 @@ export const receiptScanMethods = {
     },
 
     /**
-     * Puts the answer of the server into the first split. Returns the names of the fields it filled.
+     * Puts the answer of the server into one split. Returns the names of the fields it filled.
+     * Splits after the first share the date (and, for withdrawals, the source account) with the
+     * first split: those fields are locked there, so they are left alone.
      */
-    receiptApply(data) {
-        const entry = this.entries[0];
+    receiptApply(data, index = 0) {
+        const entry = this.entries[index];
         const filled = [];
         if (data.description) {
             entry.description = data.description;
@@ -367,11 +383,11 @@ export const receiptScanMethods = {
             this.changedAmount(null); // recalculates the total shown in the split tabs
             filled.push("amount");
         }
-        if (data.date) {
+        if (data.date && !entry.date_disabled) {
             entry.date = data.date;
             filled.push("date");
         }
-        if (data.destination_name) {
+        if (data.destination_name && true !== entry.destination_account.disabled) {
             entry.destination_account = data.destination_id
                 ? {
                       id: data.destination_id,
@@ -391,19 +407,22 @@ export const receiptScanMethods = {
             filled.push("budget");
         }
         // keep an account the user already chose (or that came with the URL).
-        if (data.source_account_id && !entry.source_account.id) {
+        if (0 === index && data.source_account_id && !entry.source_account.id) {
             this.loadAccountInto("source_account", data.source_account_id);
             filled.push("source");
         }
         this.detectTransactionType();
+        if (index > 0) {
+            this.disableSplitInputs(); // put the locks of the shared fields back
+        }
         return filled;
     },
 
     /**
-     * Adds the redacted photo to the attachment field of the first split, if that field is enabled.
+     * Adds the redacted photo to the attachment field of the split, if that field is enabled.
      */
-    receiptAttach(photo) {
-        const input = document.getElementById("attachments_0");
+    receiptAttach(photo, index = 0) {
+        const input = document.getElementById("attachments_" + index);
         if (!input || typeof DataTransfer === "undefined") {
             return false;
         }
