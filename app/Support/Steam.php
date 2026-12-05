@@ -50,7 +50,7 @@ use function Safe\preg_replace;
 /**
  * Class Steam.
  */
-class Steam
+final class Steam
 {
     /**
      * Calls accountsBalancesOptimized for the given accounts and makes sure that inclusive is set to false, so it
@@ -801,7 +801,7 @@ class Steam
         }
 
         // URL must not lead to weird pages
-        $forbiddenWords = ['jscript', 'json', 'debug', 'serviceworker', 'offline', 'delete', '/login', '/attachments/view'];
+        $forbiddenWords = ['jscript', 'json', 'debug', 'serviceworker', 'recurring/suggest', 'offline', 'delete', '/login', '/attachments/view'];
         if (Str::contains($returnUrl, $forbiddenWords)) {
             return $safeUrl;
         }
@@ -878,6 +878,26 @@ class Steam
         }
 
         return $amount;
+    }
+
+    public function secondsAsTime(int $seconds): string
+    {
+        $seconds          = $seconds < 0 ? abs($seconds) : $seconds;
+        $weeks            = floor($seconds / 604_800);
+        $days             = floor($seconds / 86_400);
+        $hours            = floor($seconds / 3600);
+        $minutes          = floor(($seconds % 3600) / 60);
+        $remainingSeconds = $seconds % 60;
+        $return           = '';
+        if ($weeks > 0) {
+            $return .= sprintf('%dw', $weeks);
+        }
+        if ($days > 0) {
+            $return .= sprintf('%dd', $days);
+        }
+        $return .= sprintf('%dh%dm%ds', $hours, $minutes, $remainingSeconds);
+
+        return $return;
     }
 
     private function convertAllBalances(array $others, TransactionCurrency $primary, Carbon $date): string

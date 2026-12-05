@@ -60,6 +60,7 @@ export default defineConfig(({ command }) => {
                     "js/pages/administrations/edit.js",
 
                     // categories
+                    "js/pages/categories/index.js",
 
                     // budgets
 
@@ -76,6 +77,9 @@ export default defineConfig(({ command }) => {
 
                     // profile
                     "js/pages/profile/oauth.js",
+
+                    // preferences
+                    "js/pages/preferences/notifications.js",
 
                     // rules
 
@@ -95,6 +99,7 @@ export default defineConfig(({ command }) => {
                     "js/pages/transactions/show.js",
 
                     // tags
+                    "js/pages/tags/index.js",
 
                     // webhooks
                     "js/pages/webhooks/create.js",

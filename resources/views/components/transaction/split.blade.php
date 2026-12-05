@@ -250,10 +250,10 @@
                                     <div class="col">
                                         <select class="form-select" name="link_type_id" :data-index="index" :id="'link_type_id_' + index">
                                             <template x-for="type in formData.linkTypes ">
-                                                <option :value="type.id + '_inward'" :label="type.inward" x-text="type.inward"></option>
+                                                <option :value="type.id + '_inward'" :label="type.inward_translation" x-text="type.inward_translation"></option>
                                             </template>
                                             <template x-for="type in formData.linkTypes">
-                                                <option :value="type.id + '_outward'" :label="type.outward" x-text="type.outward"></option>
+                                                <option :value="type.id + '_outward'" :label="type.outward_translation" x-text="type.outward_translation"></option>
                                             </template>
                                         </select>
                                     </div>
@@ -272,9 +272,11 @@
                 <div class="modal-footer">
                     <div class="row inline" style="width:100%;">
                         <div class="col align-middle d-flex align-items-center">
+                            <template x-if="'edit' === formBehaviour.formType">
                             <em><small>
                                     {{ __('firefly.auto_save_active') }}
                                 </small></em>
+                            </template>
                         </div>
                         <div class="col text-end">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('firefly.close') }}</button>

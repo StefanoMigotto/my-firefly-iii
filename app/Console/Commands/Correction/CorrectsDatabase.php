@@ -27,12 +27,15 @@ namespace FireflyIII\Console\Commands\Correction;
 use FireflyIII\Console\Commands\ShowsFriendlyMessages;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
+use Override;
 
-class CorrectsDatabase extends Command
+final class CorrectsDatabase extends Command
 {
     use ShowsFriendlyMessages;
 
+    #[Override]
     protected $description = 'Will validate and correct the integrity of your database, if necessary.';
+    #[Override]
     protected $signature   = 'firefly-iii:correct-database';
 
     /**
@@ -49,7 +52,6 @@ class CorrectsDatabase extends Command
         $commands = [
             'correction:restore-oauth-keys',
             'correction:timezones',
-            'correction:create-group-memberships',
             'correction:group-information',
             'correction:piggy-banks',
             'correction:link-types',
@@ -82,11 +84,13 @@ class CorrectsDatabase extends Command
             'firefly-iii:report-integrity',
         ];
         foreach ($commands as $command) {
-            $this->friendlyLine(sprintf('Now executing command "%s"', $command));
-            $time = microtime(true);
+            $moment = date('H:i:s');
+            $this->friendlyLine(sprintf('[%s] Now executing command "%s"', $moment, $command));
+            $time   = microtime(true);
             $this->call($command);
-            $time = microtime(true) - $time;
-            $this->friendlyLine(sprintf('Command %s took %.4f seconds.', $command, $time));
+            $time   = microtime(true) - $time;
+            $moment = date('H:i:s');
+            $this->friendlyLine(sprintf('[%s] Command %s took %.4f seconds.', $moment, $command, $time));
         }
 
         return 0;

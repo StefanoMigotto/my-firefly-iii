@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class Authenticate
  */
-class Authenticate
+final class Authenticate
 {
     /**
      * Create a new middleware instance.
@@ -44,7 +44,7 @@ class Authenticate
         /**
          * The authentication factory instance.
          */
-        protected Auth $auth
+        private Auth $auth
     ) {}
 
     /**
@@ -77,13 +77,13 @@ class Authenticate
      *
      * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
-    protected function authenticate($request, array $guards)
+    private function authenticate($request, array $guards)
     {
         if (0 === count($guards)) {
-            Log::debug('in Authenticate::authenticate() with zero guards.');
+            // Log::debug('in Authenticate::authenticate() with zero guards.');
             // There are no guards defined, go for the default guard:
             if (auth()->check()) {
-                Log::debug('User is authenticated.');
+                // Log::debug('User is authenticated.');
                 $user = auth()->user();
                 $this->validateBlockedUser($user, $guards);
 
@@ -97,32 +97,6 @@ class Authenticate
         }
 
         throw new FireflyException('This point is generally unreachable.');
-
-        //        exit('five');
-        //        foreach ($guards as $guard) {
-        //            exit('six');
-        //            if ('api' !== $guard) {
-        //                $this->auth->guard($guard)->authenticate();
-        //            }
-        //            $result = $this->auth->guard($guard)->check();
-        //            if ($result) {
-        //                $user = $this->auth->guard($guard)->user();
-        //                $this->validateBlockedUser($user, $guards);
-        //
-        //                // According to PHPstan the method returns void, but we'll see.
-        //                return $this->auth->shouldUse($guard);
-        //            }
-        //        }
-        //
-        //        exit('seven');
-        // this is a massive hack, but if the handler has the oauth exception
-        // at this point we can report its error instead of a generic one.
-        //        $message = 'Unauthenticated.';
-        //        if (Handler::$lastError instanceof OAuthServerException) {
-        //            $message = Handler::$lastError->getHint();
-        //        }
-        //
-        //        throw new AuthenticationException($message, $guards);
     }
 
     /**
@@ -146,6 +120,7 @@ class Authenticate
 
             throw new AuthenticationException('Blocked account.', $guards);
         }
-        Log::debug(sprintf('User #%d is not blocked.', $user->id));
+
+        // Log::debug(sprintf('User #%d is not blocked.', $user->id));
     }
 }

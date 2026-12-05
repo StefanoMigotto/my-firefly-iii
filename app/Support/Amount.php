@@ -40,7 +40,7 @@ use NumberFormatter;
 /**
  * Class Amount.
  */
-class Amount
+final class Amount
 {
     /**
      * bool $sepBySpace is $localeconv['n_sep_by_space']
@@ -228,9 +228,7 @@ class Amount
         // Log::debug(sprintf('Get amount from journal #%d', $journal->id));
         $convertToPrimary  = $this->convertToPrimary();
         $currency          = $this->getPrimaryCurrency();
-        $field             = false === $forceNormalAmount && $convertToPrimary && $currency->id !== $journal->transaction_currency_id
-            ? 'native_amount'
-            : 'amount';
+        $field             = false === $forceNormalAmount && $convertToPrimary && $currency->id !== $journal->transaction_currency_id ? 'native_amount' : 'amount';
 
         /** @var null|Transaction $sourceTransaction */
         $sourceTransaction = $journal->transactions()->where('amount', '<', 0)->first();
@@ -329,7 +327,12 @@ class Amount
 
     public function getSystemCurrency(): TransactionCurrency
     {
-        return TransactionCurrency::query()->whereNull('deleted_at')->where('code', 'EUR')->first();
+        $res = TransactionCurrency::query()->whereNull('deleted_at')->where('code', 'EUR')->first();
+        if (null === $res) {
+            throw new FireflyException('Could not find system currency EUR.');
+        }
+
+        return $res;
     }
 
     public function getTransactionCurrencyByCode(string $code): TransactionCurrency
@@ -345,7 +348,7 @@ class Amount
         $currency = TransactionCurrency::whereCode($code)->first();
         if (null === $currency) {
             $message = sprintf('Could not find a transaction currency with code "%s" in %s', $code, __METHOD__);
-            Log::error($message);
+            // Log::error($message);
 
             throw new FireflyException($message);
         }
@@ -372,7 +375,7 @@ class Amount
         $currency = TransactionCurrency::find($currencyId);
         if (null === $currency) {
             $message = sprintf('Could not find a transaction currency with ID #%d in %s', $currencyId, __METHOD__);
-            Log::error($message);
+            // Log::error($message);
 
             throw new FireflyException($message);
         }

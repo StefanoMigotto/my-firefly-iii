@@ -41,24 +41,22 @@ use FireflyIII\Services\Internal\Update\CurrencyUpdateService;
 use FireflyIII\Support\Facades\Amount;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupInterface;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupTrait;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Override;
-use Safe\Exceptions\JsonException;
 
 use function Safe\json_encode;
 
 /**
  * Class CurrencyRepository.
  */
-class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterface
+final class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterface
 {
     use UserGroupTrait;
 
-    /**
-     * @throws FireflyException
-     */
+    #[Override]
     public function currencyInUse(TransactionCurrency $currency): bool
     {
         $result = $this->currencyInUseAt($currency);
@@ -66,9 +64,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return null !== $result;
     }
 
-    /**
-     * @throws JsonException
-     */
+    #[Override]
     public function currencyInUseAt(TransactionCurrency $currency): ?string
     {
         Log::debug(sprintf('Now in currencyInUse() for #%d ("%s")', $currency->id, $currency->code));
@@ -178,6 +174,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return null;
     }
 
+    #[Override]
     public function destroy(TransactionCurrency $currency): bool
     {
         /** @var UserRepositoryInterface $repository */
@@ -191,6 +188,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return true;
     }
 
+    #[Override]
     public function disable(TransactionCurrency $currency): void
     {
         $this->userGroup->currencies()->detach($currency->id);
@@ -198,6 +196,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         $currency->save();
     }
 
+    #[Override]
     public function enable(TransactionCurrency $currency): void
     {
         $this->userGroup->currencies()->syncWithoutDetaching([$currency->id]);
@@ -220,6 +219,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * Find by currency code, return NULL if unfound.
      */
+    #[Override]
     public function findByCode(string $currencyCode): ?TransactionCurrency
     {
         try {
@@ -231,6 +231,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return $result;
     }
 
+    #[Override]
     public function findByName(string $name): ?TransactionCurrency
     {
         return TransactionCurrency::query()->where('name', $name)->first();
@@ -239,6 +240,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * Find by object, ID or code. Returns user default or system default.
      */
+    #[Override]
     public function findCurrency(?int $currencyId, ?string $currencyCode): TransactionCurrency
     {
         $result = $this->findCurrencyNull($currencyId, $currencyCode);
@@ -246,16 +248,10 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         if (!$result instanceof TransactionCurrency) {
             Log::debug('Grabbing default currency for this user...');
 
-            /** @var null|TransactionCurrency $result */
             $result = Amount::getPrimaryCurrencyByUserGroup($this->user->userGroup);
         }
 
         Log::debug(sprintf('Final result: %s', $result->code));
-        // code below is no longer relevant.
-        //        if (false === $result->enabled) {
-        //            Log::debug(sprintf('Also enabled currency %s', $result->code));
-        //            $this->enable($result);
-        //        }
 
         return $result;
     }
@@ -263,6 +259,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * Find by object, ID or code. Returns NULL if nothing found.
      */
+    #[Override]
     public function findCurrencyNull(?int $currencyId, ?string $currencyCode): ?TransactionCurrency
     {
         Log::debug(sprintf('Now in findCurrencyNull(%s, "%s")', var_export($currencyId, true), $currencyCode));
@@ -289,6 +286,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return null;
     }
 
+    #[Override]
     public function get(): Collection
     {
         $all = $this->userGroup->currencies()->orderBy('code', 'ASC')->withPivot(['group_default'])->get();
@@ -306,6 +304,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * Returns ALL currencies, regardless of whether they are enabled or not.
      */
+    #[Override]
     public function getAll(): Collection
     {
         $all   = TransactionCurrency::query()->orderBy('code', 'ASC')->get();
@@ -327,6 +326,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
      * Returns the complete set of transactions but needs
      * no user object.
      */
+    #[Override]
     public function getCompleteSet(): Collection
     {
         return TransactionCurrency::query()->where('enabled', true)->orderBy('code', 'ASC')->get();
@@ -335,6 +335,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * Get currency exchange rate.
      */
+    #[Override]
     public function getExchangeRate(TransactionCurrency $fromCurrency, TransactionCurrency $toCurrency, Carbon $date): ?CurrencyExchangeRate
     {
         if ($fromCurrency->id === $toCurrency->id) {
@@ -376,11 +377,13 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return null !== $currency;
     }
 
+    #[Override]
     public function isFallbackCurrency(TransactionCurrency $currency): bool
     {
         return $currency->code === config('firefly.default_currency', 'EUR');
     }
 
+    #[Override]
     public function makePrimary(TransactionCurrency $currency): void
     {
         $current = Amount::getPrimaryCurrencyByUserGroup($this->userGroup);
@@ -397,11 +400,18 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         }
     }
 
+    #[Override]
     public function searchCurrency(string $search, int $limit): Collection
     {
         $query = TransactionCurrency::query()->orderBy('code', 'ASC');
         if ('' !== $search) {
-            $query->whereLike('name', sprintf('%%%s%%', $search));
+            $query->where(function (Builder $q1) use ($search): void {
+                $q1
+                    ->whereLike('code', sprintf('%%%s%%', $search))
+                    ->orWhereLike('name', sprintf('%%%s%%', $search))
+                    ->orWhereLike('symbol', sprintf('%%%s%%', $search))
+                ;
+            });
         }
 
         return $query->take($limit)->get();
@@ -410,6 +420,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * TODO must be a factory
      */
+    #[Override]
     public function setExchangeRate(TransactionCurrency $fromCurrency, TransactionCurrency $toCurrency, Carbon $date, float $rate): CurrencyExchangeRate
     {
         $res = new CurrencyExchangeRate();
@@ -453,6 +464,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
     /**
      * @throws FireflyException
      */
+    #[Override]
     public function store(array $data): TransactionCurrency
     {
         /** @var TransactionCurrencyFactory $factory */
@@ -466,6 +478,7 @@ class CurrencyRepository implements CurrencyRepositoryInterface, UserGroupInterf
         return $result;
     }
 
+    #[Override]
     public function update(TransactionCurrency $currency, array $data): TransactionCurrency
     {
         Log::debug('Now in update()');

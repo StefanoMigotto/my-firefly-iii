@@ -45,7 +45,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class CreateAutoBudgetLimits
  */
-class CreateAutoBudgetLimits implements ShouldQueue
+final class CreateAutoBudgetLimits implements ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -64,7 +64,8 @@ class CreateAutoBudgetLimits implements ShouldQueue
             $newDate    = clone $date;
             $newDate->startOfDay();
             $this->date = $newDate;
-            Log::debug(sprintf('Created new CreateAutoBudgetLimits("%s")', $this->date->format('Y-m-d')));
+
+            // Log::debug(sprintf('Created new CreateAutoBudgetLimits("%s")', $this->date->format('Y-m-d')));
         }
     }
 
@@ -143,22 +144,29 @@ class CreateAutoBudgetLimits implements ShouldQueue
         $budgetAvailable = bcadd(bcadd($budgetLimit->amount, $autoBudget->amount), $spentAmount);
         $totalAmount     = $autoBudget->amount;
         Log::debug(sprintf('Total amount available for current budget period is %s', $budgetAvailable));
-
-        if (-1 !== bccomp($budgetAvailable, $totalAmount)) {
+        $compare         = bccomp($budgetAvailable, $totalAmount);
+        $belowZero       = bccomp($budgetAvailable, '0');
+        if (0 === $compare || 1 === $compare) {
             Log::info(sprintf('There is no overspending, no need to adjust. Budget limit amount will be %s.', $budgetAvailable));
             // create budget limit:
             $this->createBudgetLimit($autoBudget, $start, $end, $budgetAvailable);
+            Log::debug(sprintf('Done with auto budget #%d', $autoBudget->id));
+
+            return;
         }
-        if (1 !== bccomp($budgetAvailable, $totalAmount) && 1 === bccomp($budgetAvailable, '0')) {
+
+        if (1 === $belowZero || 0 === $belowZero) {
             Log::info(sprintf('There was overspending, so the new amount will be %s.', $budgetAvailable));
             // create budget limit:
             $this->createBudgetLimit($autoBudget, $start, $end, $budgetAvailable);
+            Log::debug(sprintf('Done with auto budget #%d', $autoBudget->id));
+
+            return;
         }
-        if (1 !== bccomp($budgetAvailable, $totalAmount) && -1 === bccomp($budgetAvailable, '0')) {
-            Log::info('There was overspending, but so much even this period cant fix that. Reset it to 1.');
-            // create budget limit:
-            $this->createBudgetLimit($autoBudget, $start, $end, '1');
-        }
+
+        Log::info('There was overspending, but so much even this period cant fix that. Reset it to 1.');
+        // create budget limit:
+        $this->createBudgetLimit($autoBudget, $start, $end, '1');
         Log::debug(sprintf('Done with auto budget #%d', $autoBudget->id));
     }
 

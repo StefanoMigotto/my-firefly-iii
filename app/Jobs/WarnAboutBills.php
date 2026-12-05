@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class WarnAboutBills
  */
-class WarnAboutBills implements ShouldQueue
+final class WarnAboutBills implements ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -69,7 +69,7 @@ class WarnAboutBills implements ShouldQueue
 
         $this->force = false;
 
-        Log::debug(sprintf('Created new WarnAboutBills("%s")', $this->date->format('Y-m-d')));
+        // Log::debug(sprintf('Created new WarnAboutBills("%s")', $this->date->format('Y-m-d')));
     }
 
     /**
