@@ -23,7 +23,7 @@
   </p>
 
 > [!NOTE]
-> **Questo è un fork personale di [Firefly III](https://github.com/firefly-iii/firefly-iii)** con una nuova interfaccia in stile [shadcn/ui](https://ui.shadcn.com) e un'usabilità migliorata da smartphone.
+> **Questo è un fork personale di [Firefly III](https://github.com/firefly-iii/firefly-iii)** con una nuova interfaccia in stile [shadcn/ui](https://ui.shadcn.com), un'usabilità migliorata da smartphone e la [scansione degli scontrini](#-scansione-scontrini-con-ai) che compila da sola le spese.
 > Le modifiche sono nel branch [`feature/shadcn-restyle`](https://github.com/StefanoMigotto/my-firefly-iii/tree/feature/shadcn-restyle). Dopo questa sezione trovi il README originale del progetto.
 > Per installarlo o aggiornarlo sul server vedi [Installazione e aggiornamento sul server](#installazione-e-aggiornamento-sul-server).
 
@@ -91,7 +91,52 @@
 | Grafici della dashboard (Chart.js 4) | [`resources/assets/v3/js/shared/draw-chart.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/resources/assets/v3/js/shared/draw-chart.js) |
 | Grafici delle altre pagine (Chart.js 4) | [`public/v1/js/ff/charts.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/public/v1/js/ff/charts.js), [`public/v1/js/ff/charts.defaults.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/public/v1/js/ff/charts.defaults.js) |
 
-### Installazione e aggiornamento sul server
+## 🧾 Scansione scontrini con AI
+
+Quando registri una spesa, il pulsante **Scansiona scontrino** legge la foto dello scontrino e compila il modulo: descrizione, importo, data, esercente, categoria e budget. Da smartphone apre direttamente la fotocamera. Niente viene salvato in automatico: controlli i campi e salvi tu.
+
+**Come funziona**
+1. Scatti la foto (o la scegli dalla galleria).
+2. **Controllo privacy sul tuo server**: la foto viene letta con [Tesseract](https://github.com/tesseract-ocr/tesseract), un OCR locale, e il browser oscura in nero i dati personali: codice fiscale, numeri di carta (anche mascherati come `****1234`), IBAN, e-mail, nome del cliente e numero della carta fedeltà.
+3. Vedi l'anteprima con l'elenco di cosa verrà nascosto. **Tocchi una parola** per oscurarla o mostrarla, oppure rifai la foto.
+4. Solo la **versione oscurata** viene inviata al servizio AI, che restituisce i campi. Categoria, budget ed esercente vengono scelti **solo tra i tuoi**, mai inventati.
+5. Se hai già pagato lo stesso esercente, descrizione, categoria, budget e conto vengono presi **dall'ultima spesa fatta lì**.
+6. La foto oscurata viene aggiunta agli allegati della transazione (se il campo allegati è attivo nelle preferenze).
+
+**Servizio, chiave e modello**
+- Si usa **Google Gemini** (ha un piano gratuito) oppure **OpenAI** (a consumo, pochi decimi di centesimo a scontrino). Nessun abbonamento.
+- Servizio e **chiave API** si impostano da **Preferenze → Scontrini AI**. La chiave viene verificata con il servizio prima di essere salvata, è **cifrata nel database** e non viene più mostrata: si vedono solo le ultime 4 cifre.
+- Il **modello** si sceglie ogni volta nel modulo da un menu a tendina con l'elenco aggiornato del servizio, con l'etichetta **Gratis**, **A pagamento** o **costo non noto**. In cima ci sono i modelli gratuiti più recenti.
+- Se il servizio ritira un modello, la scansione **riprova da sola** con il modello che il servizio suggerisce e quello ritirato sparisce dal menu.
+
+> [!NOTE]
+> Con il piano gratuito di Gemini, Google può usare i dati inviati per migliorare i propri modelli: per questo la foto viene sempre oscurata prima. Le etichette Gratis/A pagamento seguono i listini di dicembre 2026; si aggiornano in [`config/receipts.php`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/config/receipts.php) (`pricing`).
+
+**Requisito sul server:** Tesseract con la lingua italiana.
+```bash
+apt install tesseract-ocr tesseract-ocr-ita
+```
+Senza Tesseract la scansione funziona lo stesso, ma il controllo automatico dei dati personali non è disponibile: il modulo lo segnala e puoi oscurare a mano toccando le parole. Lo script di aggiornamento avvisa se manca.
+
+Variabili facoltative nel `.env` (valgono per gli utenti che non impostano nulla nelle preferenze):
+
+| Variabile | A cosa serve |
+|---|---|
+| `RECEIPT_SCAN_ENABLED` | `false` nasconde la funzione a tutti |
+| `RECEIPT_SCAN_PROVIDER` | servizio predefinito: `gemini` o `openai` |
+| `RECEIPT_SCAN_GEMINI_KEY`, `RECEIPT_SCAN_OPENAI_KEY` | chiave condivisa dal server |
+| `RECEIPT_SCAN_TESSERACT` | percorso di Tesseract, se non è nel `PATH` |
+
+**File principali**
+
+| Cosa | Dove |
+|---|---|
+| API (controllo privacy, scansione, modelli) | [`app/Api/V1/Controllers/Receipt/ReceiptController.php`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/app/Api/V1/Controllers/Receipt/ReceiptController.php) |
+| OCR, servizi AI, impostazioni per utente | [`app/Support/Receipts/`](https://github.com/StefanoMigotto/my-firefly-iii/tree/feature/shadcn-restyle/app/Support/Receipts) |
+| Riconoscimento dei dati personali, oscuramento, pannello | [`resources/assets/v3/js/pages/transactions/shared/receipt/`](https://github.com/StefanoMigotto/my-firefly-iii/tree/feature/shadcn-restyle/resources/assets/v3/js/pages/transactions/shared/receipt) |
+| Pannello nel modulo e scheda nelle preferenze | [`receipt-scan.blade.php` (modulo)](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/resources/views/partials/form/transaction/receipt-scan.blade.php), [`receipt-scan.blade.php` (preferenze)](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/resources/views/preferences/receipt-scan.blade.php) |
+
+## Installazione e aggiornamento sul server
 
 Il fork è allineato a **Firefly III 6.7.15**. Sul server ci sono **due cartelle con ruoli diversi**: non vanno confuse.
 
@@ -108,7 +153,7 @@ Lo script [`deploy/update-server.sh`](https://github.com/StefanoMigotto/my-firef
 
 Prima di copiare, fa un backup di `/opt/firefly` in `/opt/firefly-backups/`. Il database non è incluso: per quello usa il backup del container o della VM.
 
-**Requisiti sul server:** `git`, `php`, `npm` (Node.js 20 o superiore), `rsync`, `curl`.
+**Requisiti sul server:** `git`, `php`, `npm` (Node.js 20 o superiore), `rsync`, `curl` e, per la scansione degli scontrini, `tesseract-ocr` con `tesseract-ocr-ita`.
 
 **Prima installazione del clone** (una volta sola):
 ```bash
