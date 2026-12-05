@@ -25,6 +25,7 @@
 > [!NOTE]
 > **Questo è un fork personale di [Firefly III](https://github.com/firefly-iii/firefly-iii)** con una nuova interfaccia in stile [shadcn/ui](https://ui.shadcn.com) e un'usabilità migliorata da smartphone.
 > Le modifiche sono nel branch [`feature/shadcn-restyle`](https://github.com/StefanoMigotto/my-firefly-iii/tree/feature/shadcn-restyle). Dopo questa sezione trovi il README originale del progetto.
+> Per installarlo o aggiornarlo sul server vedi [Installazione e aggiornamento sul server](#installazione-e-aggiornamento-sul-server).
 
 ## ✨ Nuova interfaccia: restyle shadcn + mobile
 
@@ -90,24 +91,44 @@
 | Grafici della dashboard (Chart.js 4) | [`resources/assets/v3/js/shared/draw-chart.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/resources/assets/v3/js/shared/draw-chart.js) |
 | Grafici delle altre pagine (Chart.js 4) | [`public/v1/js/ff/charts.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/public/v1/js/ff/charts.js), [`public/v1/js/ff/charts.defaults.js`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/public/v1/js/ff/charts.defaults.js) |
 
-### Installazione su un'istanza esistente
+### Installazione e aggiornamento sul server
 
-Il fork si basa su **Firefly III 6.7.7**: usalo su un'installazione della stessa versione.
+Il fork è allineato a **Firefly III 6.7.15**. Sul server ci sono **due cartelle con ruoli diversi**: non vanno confuse.
 
-1. Compila il frontend (serve Node.js):
-   ```bash
-   cd resources/assets/v3 && npm ci && npm run build
-   ```
-2. Copia sul server i file modificati e la cartella `public/build`. In alternativa usa l’archivio già pronto [`firefly-restyle.tar.gz`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/firefly-restyle.tar.gz) del branch:
-   ```bash
-   cd /opt/firefly && tar --no-same-owner -xzf /tmp/firefly-restyle.tar.gz
-   chown -R www-data:www-data public resources/views app/Support
-   php artisan view:clear && php artisan cache:clear
-   ```
-3. Riavvia il web server e ricarica la pagina con Ctrl+F5.
+| Cartella | Cos'è | Chi la modifica |
+|---|---|---|
+| `~/my-firefly-iii` | Il **clone git** di questo repository (sorgenti del fork) | Solo `git pull`, fatto dallo script. Non modificarla a mano. |
+| `/opt/firefly` | L'**installazione** che il web server usa davvero, con `.env` (configurazione) e `storage` (file caricati, log) | Solo lo script di aggiornamento. Non è un repository git. |
+
+Lo script [`deploy/update-server.sh`](https://github.com/StefanoMigotto/my-firefly-iii/blob/feature/shadcn-restyle/deploy/update-server.sh) costruisce l'installazione a strati:
+
+1. scarica la **release ufficiale** della stessa versione (checksum verificato, tenuta in cache). Contiene file che non sono in git: le traduzioni di tutte le lingue, quelle del frontend e le librerie PHP;
+2. ci mette sopra il **codice del fork**, con il frontend compilato dai sorgenti;
+3. copia il risultato in `/opt/firefly` **senza toccare `.env` e `storage`**, aggiorna il database, svuota le cache, sistema i permessi e riavvia il web server.
+
+Prima di copiare, fa un backup di `/opt/firefly` in `/opt/firefly-backups/`. Il database non è incluso: per quello usa il backup del container o della VM.
+
+**Requisiti sul server:** `git`, `php`, `npm` (Node.js 20 o superiore), `rsync`, `curl`.
+
+**Prima installazione del clone** (una volta sola):
+```bash
+cd ~ && git clone https://github.com/StefanoMigotto/my-firefly-iii.git && cd my-firefly-iii && git checkout feature/shadcn-restyle
+```
+
+**Ogni aggiornamento** (come `root` nel container):
+```bash
+bash ~/my-firefly-iii/deploy/update-server.sh
+```
+
+Se l'installazione non è in `/opt/firefly` o vuoi un altro branch:
+```bash
+APP_DIR=/var/www/firefly BRANCH=main bash ~/my-firefly-iii/deploy/update-server.sh
+```
+
+Dopo l'aggiornamento ricarica la pagina con **Ctrl+F5**. Se vedi etichette come `firefly.xxx` o date "(DATE ERROR)", cancella i dati del sito nel browser: le traduzioni restano in cache lì.
 
 > [!WARNING]
-> Gli aggiornamenti ufficiali di Firefly III sovrascrivono queste modifiche: dopo ogni aggiornamento vanno riapplicate.
+> Non usare l'aggiornamento automatico degli script Proxmox (comando `update`) o il `docker pull` dell'immagine ufficiale: installano Firefly senza il restyle. Per passare a una nuova versione, prima si allinea il fork alla release ufficiale, poi si lancia lo script.
 
 ---
 
